@@ -90,7 +90,7 @@
 			"esbuild": "^0.25.12"
 		},
 		"postcss": "$postcss",
-		"minimatch": "11.0.1"
+		"minimatch": "11.0.11"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.12.1",
