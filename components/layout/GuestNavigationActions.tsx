@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/i18n/navigation'
@@ -14,9 +14,12 @@ import { menuItems } from './config'
  * Native details elements provide keyboard-operable menus without hydration.
  */
 export async function GuestNavigationActions({
-	desktopAccount, mobileAccount
-}: { desktopAccount?: ReactNode; mobileAccount?: ReactNode } = {}) {
+	desktopAccount,
+	mobileAccount,
+	publicPath
+}: { desktopAccount?: ReactNode; mobileAccount?: ReactNode; publicPath?: string } = {}) {
 	const t = await getTranslations('Navigation')
+	const languageSwitcher = <LanguageSwitcher />
 
 	return (
 		<NavigationDisclosureController>
@@ -66,7 +69,13 @@ export async function GuestNavigationActions({
 				</div>
 			</div>
 
-			<LanguageSwitcher />
+			{publicPath ? (
+				<Suspense fallback={<LanguageSwitcher staticPath={publicPath} />}>
+					{languageSwitcher}
+				</Suspense>
+			) : (
+				languageSwitcher
+			)}
 			<ThemeToggle />
 
 			<details

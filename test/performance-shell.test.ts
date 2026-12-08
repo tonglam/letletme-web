@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(path, 'utf8')
 
 describe('server-first global shell performance boundary', () => {
 	it('keeps theme and navigation disclosures out of the hydrated shell', () => {
-		const layout = read('app/[locale]/layout.tsx')
+		const layout = read('components/layout/LocaleDocument.tsx')
 		const shellBootstrap = read('public/theme-bootstrap.js')
 		const shellReady = read('components/layout/ShellControlsReady.tsx')
 		const clientNamespaces = read('i18n/client-namespaces.ts')

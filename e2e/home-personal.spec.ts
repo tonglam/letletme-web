@@ -158,6 +158,40 @@ async function addSessionCookie(page: Page, cookie: string): Promise<void> {
 	])
 }
 
+test('a warmed player stats document stays isolated from signed-in accounts', async ({ request }) => {
+	test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Uses the isolated auth fixture')
+	const url = '/en/explore/player-stats'
+	const headers = { accept: 'text/html' }
+	const warmed = await request.get(url, { headers })
+	expect(warmed.ok()).toBe(true)
+
+	const first = await createSession({ entryId: 15702 })
+	try {
+		const second = await createSession({ entryId: 15702 })
+		try {
+			for (const [own, other] of [[first, second], [second, first]]) {
+				const response = await request.get(url, { headers: { ...headers, cookie: own.cookie } })
+				expect(response.ok()).toBe(true)
+				expect(response.headers()['cache-control']).toContain('no-store')
+				expect(response.headers()['x-nextjs-cache']).not.toBe('HIT')
+				const html = await response.text()
+				expect(html.includes(String(own.entryId)), 'response contains its own entry').toBe(true)
+				expect(html.includes(String(other.entryId)), 'response omits the other entry').toBe(false)
+			}
+			const guest = await request.get(url, { headers })
+			expect(guest.ok()).toBe(true)
+			const guestHtml = await guest.text()
+			expect(guestHtml.includes('E2E United'), 'guest omits signed-in team').toBe(false)
+			expect(guestHtml.includes(String(first.entryId)), 'guest omits first account').toBe(false)
+			expect(guestHtml.includes(String(second.entryId)), 'guest omits second account').toBe(false)
+		} finally {
+			await second.cleanup()
+		}
+	} finally {
+		await first.cleanup()
+	}
+})
+
 test('guest Home renders without reserving or hydrating personal content', async ({
 	page
 }) => {

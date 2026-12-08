@@ -221,6 +221,23 @@ export async function loadPlayerStatsPersonalSeed(
 	horizon: FdrHorizon = DEFAULT_FDR_HORIZON,
 	timing?: RequestTiming
 ): Promise<PlayerStatsPersonalSeed | null> {
+	return loadPlayerStatsSeed(bootstrapPromise, horizon, timing, true)
+}
+
+export async function loadPlayerStatsPublicSeed(
+	bootstrapPromise: Promise<PlayerStatsBootstrapSeed>,
+	horizon: FdrHorizon = DEFAULT_FDR_HORIZON,
+	timing?: RequestTiming
+): Promise<PlayerStatsPersonalSeed | null> {
+	return loadPlayerStatsSeed(bootstrapPromise, horizon, timing, false)
+}
+
+async function loadPlayerStatsSeed(
+	bootstrapPromise: Promise<PlayerStatsBootstrapSeed>,
+	horizon: FdrHorizon,
+	timing: RequestTiming | undefined,
+	includeSquad: boolean
+): Promise<PlayerStatsPersonalSeed | null> {
 	// The public directory is the first-screen dependency. Start personalized
 	// work only after it resolves so session/market/ownership I/O cannot compete
 	// with the bootstrap request; those independent tasks still run in parallel
@@ -244,9 +261,9 @@ export async function loadPlayerStatsPersonalSeed(
 	const fixturePromise = measure(timing, 'fixture', () =>
 		loadFixtureWindows(review.anchorGw!, horizon)
 	)
-	const squadPromise = measure(timing, 'squad', () =>
-		loadPersonalSquadSeed(Promise.resolve(bootstrap.events))
-	)
+	const squadPromise = includeSquad
+		? measure(timing, 'squad', () => loadPersonalSquadSeed(Promise.resolve(bootstrap.events)))
+		: Promise.resolve({ picks: [], state: 'unbound' as const })
 
 	const [windows, market, gameweekOwnership, squadResult] = await Promise.all([
 		fixturePromise,

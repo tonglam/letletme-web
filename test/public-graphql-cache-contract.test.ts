@@ -179,7 +179,7 @@ describe('public GraphQL cache contract', () => {
 	it('keeps personal Player Stats work behind the public bootstrap', async () => {
 		const [seed, page, client, globals] = await Promise.all([
 			read('lib/player-stats-seed.ts'),
-			read('app/[locale]/explore/player-stats/page.tsx'),
+			read('app/data/player-stats/PlayerStatsPageContent.tsx'),
 			read('app/data/player-stats/PlayerStatsClient.tsx'),
 			read('app/globals.css')
 		])
@@ -188,14 +188,15 @@ describe('public GraphQL cache contract', () => {
 			seed.indexOf('const bootstrap = await bootstrapPromise') <
 				seed.indexOf('loadPersonalSquadSeed(Promise.resolve(bootstrap.events))')
 		)
-		assert.match(page, /navigationId = createPerformanceCorrelationId\('nav'\)/)
+		assert.match(page, /navigationId = publicDocument \? undefined : createPerformanceCorrelationId\('nav'\)/)
 		assert.match(page, /navigationId\}/)
 		assert.match(page, /const initialDeskSeedPromise\s*=\s*[\s\S]*loadPlayerStatsDesk/)
 		assert.match(page, /<PlayerStatsClient[\s\S]*initialDeskSeedPromise=\{initialDeskSeedPromise\}/)
 		assert.ok(
 			page.indexOf('const initialDeskSeedPromise') <
-				page.indexOf('const personalSeedPromise = loadPlayerStatsPersonalSeed')
+				page.indexOf('const personalSeedPromise = seedLoader')
 		)
+		assert.match(page, /publicDocument \? loadPlayerStatsPublicSeed : loadPlayerStatsPersonalSeed/)
 		assert.match(client, /void loadPlayerStatsView\(\)/)
 		assert.match(client, /interactionId: interaction\.interactionId/)
 		assert.match(client, /initialDeskSeedPromise/)

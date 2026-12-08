@@ -15,7 +15,7 @@ describe('route contract', () => {
 describe('theme bootstrap', () => {
 	it('uses Next Script before interactive rendering for the theme bootstrap', async () => {
 		const source = await readFile(
-			new URL('../app/[locale]/layout.tsx', import.meta.url),
+			new URL('../components/layout/LocaleDocument.tsx', import.meta.url),
 			'utf8'
 		)
 
@@ -31,7 +31,7 @@ describe('theme bootstrap', () => {
 
 	it('keeps only the minimal theme selection render-blocking', async () => {
 		const [layout, bootstrap, shellReady] = await Promise.all([
-			readFile(new URL('../app/[locale]/layout.tsx', import.meta.url), 'utf8'),
+			readFile(new URL('../components/layout/LocaleDocument.tsx', import.meta.url), 'utf8'),
 			readFile(
 				new URL('../public/theme-bootstrap.js', import.meta.url),
 				'utf8'

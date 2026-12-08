@@ -15,6 +15,72 @@ function routeReadySamples(payloads: Array<Record<string, unknown>>) {
 	})
 }
 
+test('only anonymous default HTML can use the player stats prerender', async ({ request }) => {
+	test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Standalone cache headers are local to this fixture')
+	const headers = { accept: 'text/html' }
+	for (const target of [
+		'/explore/player-stats',
+		'/en/explore/player-stats',
+		'/zh-CN/explore/player-stats'
+	]) {
+		const localizedHeaders = {
+			...headers,
+			'accept-language': target.startsWith('/zh-CN') ? 'zh-CN' : 'en'
+		}
+		const first = await request.get(target, { headers: localizedHeaders })
+		expect(first.status()).toBe(200)
+		expect(first.headers()['cache-control']).toContain('s-maxage=')
+		expect(first.headers()['set-cookie']).toBeUndefined()
+
+		// A previous test run may leave a stale copy while ISR regenerates it.
+		await expect.poll(async () => {
+			const warmed = await request.get(target, { headers: localizedHeaders })
+			return warmed.headers()['x-nextjs-cache']
+		}, { timeout: 4_000 }).toBe('HIT')
+		const recent = await request.get(target, { headers: localizedHeaders })
+		expect(await recent.text()).toContain(target.startsWith('/zh-CN') ? 'lang="zh-CN"' : 'lang="en"')
+	}
+
+	for (const requestHeaders of [
+		{ ...headers, cookie: '__Secure-letletme.session_token=invalid-session' },
+		{ ...headers, authorization: 'Bearer isolated-e2e-token' }
+	]) {
+		const response = await request.get('/en/explore/player-stats', { headers: requestHeaders })
+		expect(response.status()).toBe(200)
+		expect(response.headers()['cache-control']).toContain('no-store')
+		expect(response.headers()['x-nextjs-cache']).not.toBe('HIT')
+	}
+
+	const deepLink = await request.get('/en/explore/player-stats?p1=1&p2=2', { headers })
+	expect(deepLink.status()).toBe(200)
+	expect(deepLink.headers()['cache-control']).toContain('no-store')
+	expect(await deepLink.text()).toContain('Palmer')
+
+	const flight = await request.get('/en/explore/player-stats', {
+		headers: { accept: 'text/x-component', rsc: '1' }
+	})
+	expect(flight.status()).toBe(200)
+	expect(flight.headers()['content-type']).toContain('text/x-component')
+	expect(flight.headers()['x-nextjs-cache']).not.toBe('HIT')
+
+	const internal = await request.get('/public-player-stats/en', { headers })
+	expect(internal.status()).toBe(404)
+	expect(internal.headers()['cache-control']).toContain('no-store')
+})
+
+test('the public player stats document hydrates and can switch language', async ({ page }) => {
+	test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Uses the isolated prerender fixture')
+	await page.goto('/explore/player-stats')
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Player Stats')
+	await expect(page.locator('[data-player-stats-navigation-id]')).toHaveAttribute(
+		'data-player-stats-navigation-id', /^nav-/
+	)
+	await page.locator('[data-locale-picker] summary').click()
+	await page.locator('[data-locale-picker] [data-locale-link][lang="zh-CN"]').click()
+	await expect(page).toHaveURL(/\/zh-CN\/explore\/player-stats$/)
+	await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+})
+
 test('player desk endpoint returns one cacheable batch and rejects invalid input', async ({
 	request
 }) => {

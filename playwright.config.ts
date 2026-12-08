@@ -204,8 +204,10 @@ export default defineConfig({
 					env: {
 						...process.env,
 						NODE_ENV: 'production',
+						LETLETME_ORIGIN: 'vercel',
 						TZ: 'UTC',
-						HOSTNAME: '127.0.0.1',
+						// Match the URL's hostname so Next resolves same-origin rewrites locally.
+						HOSTNAME: 'localhost',
 						PORT: localWebPort,
 						BETTER_AUTH_URL: baseURL,
 						BACKEND_PROXY_SECRET:

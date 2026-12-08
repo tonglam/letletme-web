@@ -31,10 +31,11 @@ import createMiddleware from 'next-intl/middleware'
 import { type NextRequest, NextResponse } from 'next/server'
 import { RequestTiming, resolveRequestId } from '@/lib/request-timing'
 import { withAuthDatabaseTiming } from '@/lib/auth-database-timing'
-import { markAuthenticatedCapacitySession } from '@/lib/capacity-run'
+import { CAPACITY_RUN_HEADER, markAuthenticatedCapacitySession } from '@/lib/capacity-run'
 
 const handleI18nRouting = createMiddleware(routing)
 const DEFAULT_LOCALE_PREFIX = `/${routing.defaultLocale}`
+const PUBLIC_PLAYER_STATS_PREFIX = '/public-player-stats'
 function copyCookies(from: NextResponse, to: NextResponse) {
 	for (const cookie of from.cookies.getAll()) {
 		to.cookies.set(cookie)
@@ -158,6 +159,15 @@ function maintenanceDocumentResponse(
 
 export async function proxy(req: NextRequest) {
 	const requestedPathname = req.nextUrl.pathname
+	if (
+		requestedPathname === PUBLIC_PLAYER_STATS_PREFIX ||
+		requestedPathname.startsWith(`${PUBLIC_PLAYER_STATS_PREFIX}/`)
+	) {
+		return new NextResponse(null, {
+			status: 404,
+			headers: { 'Cache-Control': 'no-store' }
+		})
+	}
 	const maintenance = readMaintenanceConfig()
 	if (requestedPathname === '/healthz') return NextResponse.next()
 
@@ -270,10 +280,35 @@ export async function proxy(req: NextRequest) {
 	if (!protectedPage) {
 		// A public route can still stream user-specific content. The cookie remains
 		// only a presentation hint here; auth is re-verified inside the page.
+		const hasSessionCookie = hasSessionCookieHintInHeaders(req.headers)
+		const playerStatsCacheEnabled =
+			pathname === '/explore/player-stats' &&
+			(process.env.VERCEL === '1' || process.env.LETLETME_ORIGIN === 'vercel')
+		if (
+			playerStatsCacheEnabled &&
+			(req.method === 'GET' || req.method === 'HEAD') &&
+			!req.nextUrl.search &&
+			!hasSessionCookie &&
+			!req.headers.has('authorization') &&
+			!req.headers.has(CAPACITY_RUN_HEADER) &&
+			!req.headers.has('rsc') &&
+			!req.headers.has('next-router-state-tree') &&
+			!req.headers.has('next-router-prefetch') &&
+			!req.headers.has('next-router-segment-prefetch') &&
+			!req.headers.has('next-action') &&
+			(req.headers.get('accept')?.includes('text/html') ?? false) &&
+			i18nResponse.cookies.getAll().length === 0
+		) {
+			const url = req.nextUrl.clone()
+			url.pathname = `${PUBLIC_PLAYER_STATS_PREFIX}/${locale}`
+			// Leave cache policy to the ISR route. Requests with identity or a
+			// search parameter never resolve to this prerender key.
+			return NextResponse.rewrite(url)
+		}
 		return withDocumentCacheHeaders(
 			req,
 			i18nResponse,
-			hasSessionCookieHintInHeaders(req.headers)
+			hasSessionCookie || playerStatsCacheEnabled
 		)
 	}
 
