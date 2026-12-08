@@ -22,7 +22,7 @@ describe('persistent toast boundary', () => {
 
 	it('mounts Sonner synchronously after activation to preserve immediate feedback', () => {
 		const toaster = readFileSync('components/feedback/AppToaster.tsx', 'utf8')
-		const localeLayout = readFileSync('app/[locale]/layout.tsx', 'utf8')
+		const localeLayout = readFileSync('components/layout/LocaleDocument.tsx', 'utf8')
 		assert.match(localeLayout, /<AppToaster \/>/)
 		assert.match(toaster, /if \(!activated\) return null/)
 		assert.match(toaster, /import \{ Toaster \} from 'sonner'/)

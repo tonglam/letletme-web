@@ -23,7 +23,10 @@ const ROUTE_ENTRYPOINTS = {
 	gameweek: ['app/[locale]/explore/gameweek/page.tsx'],
 	market: ['app/[locale]/explore/market/page.tsx'],
 	priceChanges: ['app/[locale]/explore/price-predictions/page.tsx'],
-	playerStats: ['app/[locale]/explore/player-stats/page.tsx'],
+	playerStats: [
+		'app/[locale]/explore/player-stats/page.tsx',
+		'app/public-player-stats/[locale]/page.tsx'
+	],
 	selections: ['app/[locale]/explore/selections/page.tsx'],
 	competitionsBrowse: ['app/[locale]/competitions/browse/page.tsx'],
 	competitionsCreate: ['app/[locale]/competitions/create/page.tsx'],

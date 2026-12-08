@@ -108,16 +108,21 @@ export default function PlayerStatsClient({
 	initialPlayerIds,
 	directorySeed,
 	initialDeskSeedPromise,
-	navigationId,
+	navigationId: serverNavigationId,
 	noScriptHint
 }: {
 	initialPlayerIds: { p1: number | null; p2: number | null }
 	directorySeed: PlayerDirectorySeed
 	initialDeskSeedPromise: Promise<PlayerStatsDeskResponse | null>
-	navigationId: string
+	navigationId?: string
 	noScriptHint: string
 }) {
 	const t = useTranslations('PlayerStats')
+	const [clientNavigationId, setClientNavigationId] = useState<string>()
+	useEffect(() => {
+		if (!serverNavigationId) setClientNavigationId(createPerformanceCorrelationId('nav'))
+	}, [serverNavigationId])
+	const navigationId = serverNavigationId ?? clientNavigationId
 	const [initialDeskSettled, setInitialDeskSettled] = useState(false)
 	const { seed: personalSeed, resolved: personalSeedResolved } =
 		usePlayerStatsPersonalSeed()
@@ -302,6 +307,7 @@ export default function PlayerStatsClient({
 	const admitFirstSeed = firstPlayer.admitInitialSeed
 	const admitSecondSeed = secondPlayer.admitInitialSeed
 	const admitDeskSeed = useCallback((seed: PlayerStatsDeskResponse | null) => {
+		if (!navigationId) return
 		const matching = seed?.eventId === anchorGw ? seed : null
 		if (initialPlayerIds.p1 != null) {
 			admitFirstSeed(

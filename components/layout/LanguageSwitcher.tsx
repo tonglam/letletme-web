@@ -7,17 +7,26 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState, type MouseEvent } from 'react'
 
-export function LanguageSwitcher() {
-	const locale = useLocale()
+export function LanguageSwitcher({ staticPath }: { staticPath?: string } = {}) {
+	return staticPath
+		? <LanguageSwitcherContent currentPath={staticPath} />
+		: <RequestLanguageSwitcher />
+}
+
+function RequestLanguageSwitcher() {
 	const pathname = usePathname()
-	const searchParams = useSearchParams()
+	const search = useSearchParams().toString()
+	return <LanguageSwitcherContent currentPath={`${pathname}${search ? `?${search}` : ''}`} />
+}
+
+function LanguageSwitcherContent({ currentPath }: { currentPath: string }) {
+	const locale = useLocale()
 	const router = useRouter()
 	const t = useTranslations('Language')
 	const [isPending, setIsPending] = useState(false)
 	const [isEnhanced, setIsEnhanced] = useState(false)
 	const [hash, setHash] = useState('')
-	const search = searchParams.toString()
-	const currentHref = `${pathname}${search ? `?${search}` : ''}${hash}`
+	const currentHref = `${currentPath}${hash}`
 
 	useEffect(() => {
 		const syncHash = () => setHash(window.location.hash)

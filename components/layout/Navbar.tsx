@@ -7,10 +7,10 @@ import { LogoMark, LogoWordmark } from './Logo'
 import { NavigationActions } from './NavigationActions'
 import { SignOutForm } from './SignOutForm'
 
-export async function Navbar() {
+export async function Navbar({ publicPath }: { publicPath?: string } = {}) {
 	const [t, hasSessionCookie, locale] = await Promise.all([
 		getTranslations('Navigation'),
-		hasSessionCookieHint(),
+		publicPath ? false : hasSessionCookieHint(),
 		getLocale()
 	])
 	const homeHref = localizePathname('/', locale as AppLocale)
@@ -39,6 +39,7 @@ export async function Navbar() {
 
 				<div className="flex items-center gap-1.5">
 					<GuestNavigationActions
+						publicPath={publicPath}
 						desktopAccount={hasSessionCookie ? (
 							<Suspense fallback={<AccountPlaceholder homeHref={homeHref} />}>
 								<AccountSlot session={displaySession} />
