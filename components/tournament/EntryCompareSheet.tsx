@@ -533,14 +533,20 @@ export function EntryCompareSheet({
 	}, [open, tournamentId, gameweek, scoreCoreRevision, entryIdA, entryIdB, identity])
 
 	const [liveA, liveB] = liveData
-	const [entryA, entryB] = entries.map((entry, index) => overviewCurrent[index] ? entry : {
-		...entry,
-		teamName: liveData[index]?.entryName ?? `#${entry.id}`,
-		gwPoints: null, livePoints: null, gwNetPoints: undefined,
-		eventCost: undefined, totalPoints: null,
-		chips: undefined, playersPlayed: undefined,
-		overallRank: liveData[index]?.rank?.overallRank ?? undefined,
-		captainName: ''
+	const [entryA, entryB] = entries.map((entry, index) => {
+		const live = liveData[index]
+		if (!overviewCurrent[index]) return {
+			...entry,
+			teamName: live?.entryName ?? `#${entry.id}`,
+			gwPoints: null, livePoints: null, gwNetPoints: undefined,
+			eventCost: undefined, totalPoints: null,
+			chips: undefined, playersPlayed: undefined,
+			overallRank: live?.rank?.overallRank ?? undefined,
+			captainName: ''
+		}
+		// Classic boards own their overview. Official H2H match rows only carry scores.
+		if (entry.chips || !live) return entry
+		return { ...entry, chips: chipFlags(live.chip), playersPlayed: live.played }
 	})
 
 	const gwPtsA = liveA?.score?.eventPoints ?? entryA.gwPoints ?? entryA.livePoints
@@ -555,10 +561,8 @@ export function EntryCompareSheet({
 	const totalB = liveB?.score
 		? liveB.score.totalScope === 'OVERALL' ? liveB.score.totalPoints : null
 		: entryB.totalPoints
-	const chipsA = liveA ? chipFlags(liveA.chip) : entryA.chips
-	const chipsB = liveB ? chipFlags(liveB.chip) : entryB.chips
-	const playedA = liveA?.played ?? entryA.playersPlayed
-	const playedB = liveB?.played ?? entryB.playersPlayed
+	const { chips: chipsA, playersPlayed: playedA } = entryA
+	const { chips: chipsB, playersPlayed: playedB } = entryB
 
 	const picksA = (liveA?.pickList ?? [])
 		.map(pick => toComparePick(pick, liveA?.captainName ?? entryA.captainName))
