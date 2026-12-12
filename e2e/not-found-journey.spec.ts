@@ -29,6 +29,20 @@ test('J20 route error retries into a usable player directory', async ({ page }, 
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('UTC')
   await testInfo.attach('J20-failed-retry', { contentType: 'application/json', body: JSON.stringify({ variantId: 'J20.state.02', scenario: '500', locale: 'zh-CN', viewport: page.viewportSize(), theme: 'dark', timezone: 'UTC', functionalStatus: 'PASS', wholeVariantComplete: false, readyMs: null, eventToPaintMs: null, scope: 'Localized route error and failed Retry; not global error or asserted HTTP 500.' }) })
+  // Exercise both dynamic failures before a successful retry fills the bootstrap cache.
+  await control([{ operation: 'GetPlayerStatsBootstrap', error: true, httpStatus: 503 }])
+  const unavailable = []
+  for (const locale of ['en', 'zh-CN']) {
+   const tab = await page.context().newPage()
+   const response = await tab.goto(`/${locale}/explore/player-stats?p1=1`)
+   expect(response?.headers()['cache-control']).toContain('no-store')
+   const alert = tab.getByRole('alert').filter({ has: tab.locator('h1') })
+   await expect(alert).toBeVisible()
+   await expect(tab.locator('h1')).toHaveCount(1)
+   const retry = alert.getByRole('button', { name: locale === 'en' ? /^Try again$/i : '重试' })
+   await expect(retry).toBeVisible()
+   unavailable.push({ tab, retry })
+  }
   await control([])
   const retryRequests: string[] = []
   page.on('request', request => { if (request.headers()['rsc'] === '1') retryRequests.push(request.url()) })
@@ -38,6 +52,13 @@ test('J20 route error retries into a usable player directory', async ({ page }, 
   expect(retryRequests.length).toBeGreaterThan(0)
   const retried = await (await fetch(fixture)).json()
   expect(retried.requests.some((request: { operation: string }) => request.operation === 'GetPlayerStatsBootstrap')).toBe(true)
+  for (const { tab, retry } of unavailable) {
+   await retry.click()
+   await expect(tab.getByRole('region', { name: /^(Player overall|球员总览)$/ })).toContainText('Saka')
+   await expect(tab.locator('h1')).toHaveCount(1)
+   await expect(retry).toHaveCount(0)
+   await tab.close()
+  }
   await players.getByRole('button', { name: /^Saka/ }).click()
   await expect(page).toHaveURL(url => url.searchParams.get('p1') === '1')
   await expect(page.getByRole('region', { name: '球员总览', exact: true })).toContainText('Saka')
