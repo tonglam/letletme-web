@@ -443,7 +443,11 @@ function TeamStatsViews({
 				</div>
 			</div>
 
-			{view === 'season' ? (
+			{view === 'season' && reviewState === 'PENDING' ? (
+				<Alert role="status" className="shadow-sm">
+					<AlertDescription>{t('reviewPending')}</AlertDescription>
+				</Alert>
+			) : view === 'season' ? (
 				<div className="space-y-6 sm:space-y-8">
 					{reviewState === 'UNAVAILABLE' ? (
 						<Alert
@@ -485,6 +489,7 @@ function TeamStatsViews({
 						<TeamStatsDeepDive
 							logs={seasonLogs}
 							currentSeason={currentSeason}
+							pastSeasonsPending={pastSeasonsState === 'PENDING'}
 							transfersLoading={isTransfersLoading}
 							rules={managerReview?.rules ?? null}
 						/>
