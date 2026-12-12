@@ -122,7 +122,7 @@ export default async function LocaleDocument({
 					</main>
 					<Footer />
 					<Suspense>
-						<AppToaster />
+						<AppToaster publicPath={publicPath} />
 						<WebVitalsReporter />
 					</Suspense>
 				</NextIntlClientProvider>
