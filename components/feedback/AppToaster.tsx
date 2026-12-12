@@ -14,8 +14,10 @@ const TOAST_ROUTES = [
 	'/profile'
 ] as const
 
-export function AppToaster() {
-	const pathname = usePathname()
+export function AppToaster({ publicPath }: { publicPath?: string }) {
+	// The prerender can see the internal rewrite while the browser sees the public URL.
+	const browserPath = usePathname()
+	const pathname = publicPath ?? browserPath
 	const routeEmitsToasts =
 		pathname === '/' || TOAST_ROUTES.some(route => pathname.startsWith(route))
 	const [activated, setActivated] = useState(routeEmitsToasts)
