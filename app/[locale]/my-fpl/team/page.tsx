@@ -35,6 +35,7 @@ import { getPageLocale, getPageMetadata, type LocaleParams } from '@/i18n/page'
 import { localizeHref } from '@/i18n/routing'
 import { redirect } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
+import PageShell from '@/components/layout/PageShell'
 import { Suspense } from 'react'
 import { RouteLoaderTiming } from '@/lib/route-loader-timing'
 
@@ -67,11 +68,13 @@ export async function generateMetadata({ params }: PageProps) {
 
 function TeamStatsFallback() {
 	return (
-		<div className="container mx-auto max-w-4xl px-4 py-8">
-			<div className="h-8 w-40 animate-pulse rounded bg-muted/60" />
-			<div className="mt-6 h-11 w-full max-w-md animate-pulse rounded bg-muted/40" />
-			<div className="mt-8 h-40 w-full animate-pulse rounded-xl bg-muted/40" />
-		</div>
+		<PageShell>
+			<div className="container mx-auto max-w-4xl px-4 py-8">
+				<div className="h-8 w-40 animate-pulse rounded bg-muted/60" />
+				<div className="mt-6 h-11 w-full max-w-md animate-pulse rounded bg-muted/40" />
+				<div className="mt-8 h-40 w-full animate-pulse rounded-xl bg-muted/40" />
+			</div>
+		</PageShell>
 	)
 }
 

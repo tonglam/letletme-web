@@ -13,6 +13,7 @@ import type {
 } from '@/lib/graphql/operations/my-fpl'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
+import { identityFromMyFplEntry } from '../_lib/manager-review-projection'
 import {
 	buildSeasonLogs,
 	buildSeasonOverallSnapshot,
@@ -247,9 +248,11 @@ export function useTeamStats({
 		}
 		const cachedReviewState = peekManagerReviewState(entryId)
 		const cachedHistoryState = peekEntryHistoryState(entryId)
+		// Pending history can expire at the same instant as its retry timer.
 		const forceHistoryFetch =
 			historyRetryNonce > 0 &&
-			(cachedReviewState === 'PENDING' || cachedHistoryState === 'PENDING')
+			(cachedReviewState === 'PENDING' || cachedHistoryState === 'PENDING' ||
+				cachedHistoryState === undefined)
 		const cachedHistory = forceHistoryFetch
 			? undefined
 			: peekEntryHistory(entryId)
@@ -278,13 +281,18 @@ export function useTeamStats({
 				setSnapshotMeta(nextSnapshotMeta)
 				const nextReviewState = peekManagerReviewState(entryId)
 				if (nextReviewState) setReviewState(nextReviewState)
-				setManagerReview(peekManagerReview(entryId) ?? null)
+				const nextReview = peekManagerReview(entryId)
+				setManagerReview(nextReview ?? null)
 				const nextPastSeasonsState = peekEntryHistoryState(entryId)
 				if (nextPastSeasonsState) {
 					setPastSeasonsState(nextPastSeasonsState)
 				}
 				if (nextReviewState === 'PENDING' || nextPastSeasonsState === 'PENDING')
 					scheduleRetry()
+				if (nextReviewState === 'PENDING') return
+				if (nextReview?.state === 'READY' && nextReview.entry?.id === entryId) {
+					identityRef.current = identityFromMyFplEntry(nextReview.entry)
+				}
 				if (initialCurrentGameweek <= 0) {
 					setCurrentGameweek(
 						history.results.reduce(

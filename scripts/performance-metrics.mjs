@@ -229,9 +229,15 @@ export async function installVitals(
 			return beacon(url, body)
 		}
 		const fetch = window.fetch.bind(window)
+		const bareDirectory = location.pathname.endsWith('/explore/player-stats') && !location.search
 		window.fetch = (input, init) => {
-			const url = input instanceof Request ? input.url : String(input)
-			if (new URL(url, location.href).pathname === '/api/vitals') {
+			const url = new URL(input instanceof Request ? input.url : String(input), location.href)
+			if (bareDirectory && url.origin === location.origin && url.pathname === '/api/graphql') {
+				const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+				headers.set('X-Letletme-Perf-Source', 'synthetic')
+				return fetch(input, { ...init, headers })
+			}
+			if (url.pathname === '/api/vitals') {
 				void capture(init?.body ?? (input instanceof Request ? input.clone() : null))
 				return Promise.resolve(new Response(null, { status: 204 }))
 			}
@@ -348,7 +354,10 @@ export async function measureNavigation(browser, profile, url, options = {}) {
 					sample.browserCacheReason = 'browser-cache-control-unavailable'
 				}
 				const target = new URL(url)
-				target.searchParams.set('_perfSource', 'synthetic')
+				// Any query string bypasses the anonymous player directory prerender.
+				if (target.search || !target.pathname.endsWith('/explore/player-stats')) {
+					target.searchParams.set('_perfSource', 'synthetic')
+				}
 				if (browserCache === 'warm') {
 					const primingPage = await awaitObservation(context.newPage())
 					try {

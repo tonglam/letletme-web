@@ -82,8 +82,7 @@ export async function renderPlayerStatsPage(
 		return (
 			<PageShell>
 				<div className="container mx-auto max-w-6xl px-4 py-8">
-					<StatsPageHeader title={t('title')} />
-					<p className="-mt-4 mb-6 max-w-2xl text-sm leading-6 text-muted-foreground">
+					<p className="mx-auto max-w-2xl text-center text-sm leading-6 text-muted-foreground">
 						{t('pageIntro')}
 					</p>
 					<PlayerStatsUnavailable />

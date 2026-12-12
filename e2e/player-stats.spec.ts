@@ -68,6 +68,29 @@ test('only anonymous default HTML can use the player stats prerender', async ({ 
 	expect(internal.headers()['cache-control']).toContain('no-store')
 })
 
+test('player stats collector keeps the anonymous directory cache key during warmup and navigation', async ({ browser, context, page, baseURL }) => {
+	test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Uses the isolated prerender fixture')
+	const { measureNavigation } = await import('../scripts/performance-metrics.mjs')
+	const target = new URL('/explore/player-stats', baseURL).href
+	const documents: string[] = []
+	context.on('request', request => {
+		if (request.resourceType() === 'document') documents.push(request.url())
+	})
+	const sample = await measureNavigation(browser, { name: 'desktop', viewport: { width: 1440, height: 900 } }, target, {
+		page, browserCache: 'warm'
+	})
+	expect(documents).toEqual([target, target])
+	expect(sample.browserCachePrimed).toBe(true)
+	expect(sample.readyMs).toBeGreaterThan(0)
+	await page.route('**/api/graphql', route => route.fulfill({ status: 204 }))
+	const [request] = await Promise.all([
+		page.waitForRequest('**/api/graphql'),
+		page.evaluate(async () => { await fetch('/api/graphql', { method: 'POST', headers: { 'X-Test': 'kept' } }) })
+	])
+	expect(request.headers()['x-letletme-perf-source']).toBe('synthetic')
+	expect(request.headers()['x-test']).toBe('kept')
+})
+
 test('the public player stats document hydrates and can switch language', async ({ page }) => {
 	test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Uses the isolated prerender fixture')
 	await page.goto('/explore/player-stats')

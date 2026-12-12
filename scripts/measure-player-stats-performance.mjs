@@ -29,6 +29,7 @@ const profiles = [
 ]
 const scenarios = [
 	{ name: 'directory', query: {}, readyMetric: 'PLAYER_DIRECTORY_PAINT' },
+	{ name: 'directoryDynamic', query: { _perfSource: 'synthetic' }, readyMetric: 'PLAYER_DIRECTORY_PAINT' },
 	{
 		name: 'detail',
 		query: { p1: String(playerIds[0]) },
@@ -61,6 +62,8 @@ function summarize(runs) {
 		ttfbMs: distribution(runs.map(run => run.navigation), 'ttfbMs'),
 		htmlResponseMs: distribution(runs.map(run => run.navigation), 'htmlResponseMs'),
 		documentBytes: distribution(runs, 'documentBytes'),
+		decodedDocumentBytes: distribution(runs, 'decodedDocumentBytes'),
+		documentCacheStatuses: runs.map(run => run.documentCacheStatus),
 		readyMs: distribution(runs, 'readyMs'),
 		paintMs: distribution(runs, 'paintMs'),
 		deskDurationMs: distributionNullable(runs, 'deskDurationMs'),
@@ -218,7 +221,15 @@ async function runSamePageInteractions(page, metrics) {
 }
 
 async function measureRun(browser, profile, scenario, index) {
-	const context = await browser.newContext({ viewport: profile.viewport })
+	const runUrl = new URL(targetUrl)
+	if (scenario.name === 'directory' || scenario.name === 'directoryDynamic') runUrl.search = ''
+	for (const [key, value] of Object.entries(scenario.query)) {
+		runUrl.searchParams.set(key, value)
+	}
+	const context = await browser.newContext({
+		viewport: profile.viewport,
+		locale: runUrl.pathname.startsWith('/zh-CN/') ? 'zh-CN' : 'en'
+	})
 	const page = await context.newPage()
 	await installVitals(page, '__playerStatsPerformance', {
 		allowInteractionMetrics: true
@@ -308,11 +319,6 @@ async function measureRun(browser, profile, scenario, index) {
 		await route.fulfill({ status: 204, body: '' })
 	})
 
-	const runUrl = new URL(targetUrl)
-	for (const [key, value] of Object.entries(scenario.query)) {
-		runUrl.searchParams.set(key, value)
-	}
-	runUrl.searchParams.set('_perfSource', 'synthetic')
 	let response
 	const navigation = await measureNavigation(browser, profile, runUrl.toString(), {
 		page,
@@ -378,6 +384,12 @@ async function measureRun(browser, profile, scenario, index) {
 		navigation,
 		status: response?.status() ?? 0,
 		...values,
+		documentUrl: response?.url() ?? null,
+		decodedDocumentBytes: responseBody.byteLength,
+		documentCacheControl: response?.headers()['cache-control'] ?? null,
+		documentCacheStatus: response?.headers()['x-vercel-cache'] ?? response?.headers()['x-nextjs-cache'] ?? 'unknown',
+		documentByteSource: response?.headers()['content-encoding'] == null
+			? 'brotli-estimate' : encodedDocumentBytes ? 'encoded-transfer' : 'decoded-body',
 		documentBytes,
 		chunkBytes,
 		readyMs: readyMs ?? null,

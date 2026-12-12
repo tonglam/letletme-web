@@ -28,11 +28,13 @@ import { TeamTransfersTab } from './TeamTransfersTab'
 export function TeamStatsDeepDive({
 	logs,
 	currentSeason,
+	pastSeasonsPending,
 	transfersLoading = false,
 	rules,
 }: {
 	logs: TeamSeasonLogs
 	currentSeason: string | null
+	pastSeasonsPending: boolean
 	/** Move-level transfer details load after paint (counts already on rows). */
 	transfersLoading?: boolean
 	rules: MyFplSelectionRules | null
@@ -80,16 +82,18 @@ export function TeamStatsDeepDive({
 				<TeamGameweekHistory stats={logs} />
 			</StatsSectionCard>
 
-			<StatsSectionCard
-				icon={History}
-				title={t('seasonHistory')}
-				description={t('seasonHistoryHint')}
-			>
-				<TeamSeasonHistory
-					stats={logs}
-					currentSeason={currentSeason}
-				/>
-			</StatsSectionCard>
+			{!pastSeasonsPending ? (
+				<StatsSectionCard
+					icon={History}
+					title={t('seasonHistory')}
+					description={t('seasonHistoryHint')}
+				>
+					<TeamSeasonHistory
+						stats={logs}
+						currentSeason={currentSeason}
+					/>
+				</StatsSectionCard>
+			) : null}
 		</div>
 	)
 }

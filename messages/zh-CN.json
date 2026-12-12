@@ -1959,6 +1959,7 @@
 		"rankFinalizing": "最终排名生成中",
 		"rankDelayed": "最终排名延迟",
 		"rankUnranked": "未排名",
+		"reviewPending": "本赛季复盘正在同步，数据更新后会自动显示。",
 		"pastSeasonsPending": "历史赛季仍在同步，待完整历史检查点确认后显示。",
 		"reviewUnavailable": "经理复盘暂时不可用，请稍后重试。",
 		"loadFailed": "经理复盘加载失败。",
