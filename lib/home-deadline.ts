@@ -8,6 +8,12 @@ export interface TimeLeft {
 const DEADLINE_REFRESH_BASE_MS = 30_000
 const DEADLINE_REFRESH_MAX_MS = 300_000
 
+// Browser timers overflow beyond the signed 32-bit limit. Recheck the wall
+// clock at each wake-up so a long off-season never looks like an expiry.
+export function homeDeadlineWaitMs(deadlineMs: number, nowMs: number): number {
+	return Math.min(2_147_483_647, Math.max(0, deadlineMs + 500 - nowMs))
+}
+
 /** Exponential post-deadline retry with a five-minute ceiling. */
 export function homeDeadlineRefreshDelayMs(completedAttempts: number): number {
 	const safeAttempts = Number.isFinite(completedAttempts)

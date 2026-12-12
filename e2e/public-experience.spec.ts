@@ -15,6 +15,19 @@ test('homepage streams its real shell and prevents CDN script rewriting', async 
 	expect(html).not.toContain('aria-label="Loading page"')
 })
 
+test('homepage fits narrow screens in both languages', async ({ page }) => {
+	for (const path of ['/', '/zh-CN']) {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await page.goto(path)
+		await expect(page.locator('[data-countdown-card="dark"]')).toBeVisible()
+		await page.evaluate(() => document.fonts.ready.then(() => undefined))
+		for (const width of [390, 375, 414]) {
+			await page.setViewportSize({ width, height: 844 })
+			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+		}
+	}
+})
+
 test('homepage deadline follows the next event rather than the active event', async ({
 	page
 }) => {
@@ -28,6 +41,29 @@ test('homepage deadline follows the next event rather than the active event', as
 	await expect(
 		deadlineCard.getByRole('heading', { name: '第 33 轮', exact: true })
 	).toHaveCount(0)
+})
+
+test('a long off-season wait only refreshes the homepage after the deadline', async ({ page }) => {
+	test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Uses the isolated home schedule')
+	const day = 86_400_000
+	const deadline = Date.parse('2026-08-21T17:30:00Z')
+	await page.clock.install({ time: deadline - 30 * day })
+	let refreshes = 0
+	page.on('request', request => {
+		const url = new URL(request.url())
+		if (url.pathname === '/' && request.headers().rsc === '1') refreshes += 1
+	})
+	await page.goto('/')
+	const days = page.locator('[data-countdown-card="dark"] [role="timer"] > div').first()
+	await expect(days).toContainText('29')
+	await page.clock.fastForward(24 * day)
+	await page.clock.fastForward(day)
+	await expect(days).toContainText('04')
+	expect(refreshes).toBe(0)
+	await page.clock.fastForward(5 * day + 1_000)
+	await expect.poll(() => refreshes).toBe(1)
+	await page.clock.fastForward(30_000)
+	await expect.poll(() => refreshes).toBe(2)
 })
 
 test('web-vitals ingestion accepts the public proxy origin and rejects others', async ({
