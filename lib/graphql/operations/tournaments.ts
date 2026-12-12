@@ -772,6 +772,7 @@ export const LIVE_TOURNAMENT_INFO_FIELDS = `
 
 export interface TournamentLiveCalcData {
 	entry: number
+	availability: 'READY' | 'PENDING' | 'NO_PICKS' | 'UNAVAILABLE'
 	provisional?: boolean
 	rank?: {
 		eventRank: number | null
@@ -790,7 +791,7 @@ export interface TournamentLiveCalcData {
 	bank?: number | null
 	/** teamValue + bank. */
 	value?: number | null
-	chip: string | null
+	chip: FplChip
 	played: number
 	toPlay: number
 	captainName: string
@@ -1059,7 +1060,7 @@ export const GET_TOURNAMENT_ENTRY_SQUADS = `${LIVE_POINTS_SCORE_FRAGMENT}
     tournamentEntrySquads(entryId: $entryId, tournamentId: $tournamentId, comparedEntryIds: $comparedEntryIds, ref: $ref) {
       tournamentId eventId scoreCoreRevision
       entries {
-        entry entryName playerName
+        entry entryName playerName availability chip played
         score { ...LivePointsScoreFields }
         rank { eventRank overallRank leagueRank revision contentUpdatedAt state }
         pickList {

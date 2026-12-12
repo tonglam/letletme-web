@@ -9,16 +9,23 @@ import {
 	SheetTitle
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { isFplChip } from '@/lib/fpl/chips'
 import type { TournamentEntrySquadsResponse, TournamentLiveCalcData } from '@/lib/graphql/operations/tournaments'
+import { chipFlags } from '@/lib/tournament/live-board'
 import { getPlayedPlayerLimit } from '@/lib/tournament/played-total'
 import type { TournamentEntry } from '@/types/tournament'
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react'
 import { useFormatter, useTranslations } from 'next-intl'
 
+type ComparisonEntry = Pick<TournamentEntry, 'id' | 'teamName'> & Partial<Pick<TournamentEntry,
+	'gwPoints' | 'gwNetPoints' | 'livePoints' | 'totalPoints' | 'eventCost' | 'overallRank' |
+	'captainName' | 'chips' | 'playersPlayed'
+>>
+
 interface EntryCompareSheetProps {
 	overviewCurrent: [boolean, boolean]
 	openerRef: RefObject<HTMLElement | null>
-	entries: [TournamentEntry, TournamentEntry]
+	entries: [ComparisonEntry, ComparisonEntry]
 	gameweek: number
 	/** Optional live-board context supplied by the paginated standings table. */
 	tournamentId?: number
@@ -295,14 +302,9 @@ function alignComparePicks(
 function ChipBadges({
 	chips
 }: {
-	chips: {
-		bench: boolean
-		triple: boolean
-		wildcard: boolean
-		freeHit?: boolean
-	}
+	chips: TournamentEntry['chips']
 }) {
-	if (!chips.bench && !chips.triple && !chips.wildcard && !chips.freeHit) {
+	if (!chips.bench && !chips.triple && !chips.wildcard && !chips.freeHit && !chips.manager) {
 		return <span className="text-muted-foreground">—</span>
 	}
 	return (
@@ -338,6 +340,9 @@ function ChipBadges({
 				>
 					FH
 				</Badge>
+			)}
+			{chips.manager && (
+				<Badge variant="outline" className="inline-flex h-5 items-center px-1 text-label font-bold">AM</Badge>
 			)}
 		</span>
 	)
@@ -512,6 +517,9 @@ export function EntryCompareSheet({
 				const a = squad.entries.find(entry => entry.entry === Number(entryIdA))
 				const b = squad.entries.find(entry => entry.entry === Number(entryIdB))
 				if (!a || !b || a === b || ![a, b].every(entry => {
+					if (entry.availability !== 'READY' || !isFplChip(entry.chip) ||
+						!Number.isInteger(entry.played) || entry.played < 0 ||
+						entry.played > getPlayedPlayerLimit(chipFlags(entry.chip))) return false
 					if (!Array.isArray(entry.pickList) || entry.pickList.length !== 15 || entry.score?.revisions.scoreCore !== scoreCoreRevision) return false
 					const positions = entry.pickList.map(pick => pick.position)
 					return new Set(positions).size === 15 && positions.every(position => Number.isInteger(position) && position >= 1 && position <= 15)
@@ -530,6 +538,7 @@ export function EntryCompareSheet({
 		teamName: liveData[index]?.entryName ?? `#${entry.id}`,
 		gwPoints: null, livePoints: null, gwNetPoints: undefined,
 		eventCost: undefined, totalPoints: null,
+		chips: undefined, playersPlayed: undefined,
 		overallRank: liveData[index]?.rank?.overallRank ?? undefined,
 		captainName: ''
 	})
@@ -542,12 +551,14 @@ export function EntryCompareSheet({
 	const costB = liveB?.score?.transferCost ?? entryB.eventCost ?? 0
 	const totalA = liveA?.score
 		? liveA.score.totalScope === 'OVERALL' ? liveA.score.totalPoints : null
-		: entryA.totalPoints ?? entryA.livePoints
+		: entryA.totalPoints
 	const totalB = liveB?.score
 		? liveB.score.totalScope === 'OVERALL' ? liveB.score.totalPoints : null
-		: entryB.totalPoints ?? entryB.livePoints
-	const playedLimitA = getPlayedPlayerLimit(entryA.chips)
-	const playedLimitB = getPlayedPlayerLimit(entryB.chips)
+		: entryB.totalPoints
+	const chipsA = liveA ? chipFlags(liveA.chip) : entryA.chips
+	const chipsB = liveB ? chipFlags(liveB.chip) : entryB.chips
+	const playedA = liveA?.played ?? entryA.playersPlayed
+	const playedB = liveB?.played ?? entryB.playersPlayed
 
 	const picksA = (liveA?.pickList ?? [])
 		.map(pick => toComparePick(pick, liveA?.captainName ?? entryA.captainName))
@@ -645,15 +656,15 @@ export function EntryCompareSheet({
 								/>
 								<OverviewRow
 									label={t('chip')}
-									leftValue={overviewCurrent[0] ? <ChipBadges chips={entryA.chips} /> : '—'}
-									rightValue={overviewCurrent[1] ? <ChipBadges chips={entryB.chips} /> : '—'}
+									leftValue={chipsA ? <ChipBadges chips={chipsA} /> : '—'}
+									rightValue={chipsB ? <ChipBadges chips={chipsB} /> : '—'}
 								/>
 								<OverviewRow
 									label={t('played')}
-									leftValue={overviewCurrent[0] ? `${entryA.playersPlayed}/${playedLimitA}` : '—'}
-									rightValue={overviewCurrent[1] ? `${entryB.playersPlayed}/${playedLimitB}` : '—'}
-									leftWins={overviewCurrent.every(Boolean) && entryA.playersPlayed > entryB.playersPlayed}
-									rightWins={overviewCurrent.every(Boolean) && entryB.playersPlayed > entryA.playersPlayed}
+									leftValue={chipsA && playedA != null ? `${playedA}/${getPlayedPlayerLimit(chipsA)}` : '—'}
+									rightValue={chipsB && playedB != null ? `${playedB}/${getPlayedPlayerLimit(chipsB)}` : '—'}
+									leftWins={playedA != null && playedB != null && playedA > playedB}
+									rightWins={playedA != null && playedB != null && playedB > playedA}
 								/>
 							</div>
 						</div>
