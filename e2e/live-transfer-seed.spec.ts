@@ -65,6 +65,24 @@ test.describe('live transfer server seed', () => {
   await expect(section).not.toContainText('Late initial')
  })
 
+ test('missing transfer history on client refresh stops loading and permits retry', async ({ page }) => {
+  const errors: Error[] = []
+  page.on('pageerror', error => errors.push(error))
+  await page.goto('/live/points/123?gw=33')
+  const section = page.locator('section[aria-labelledby="live-transfers-heading"]')
+  await expect(section).toContainText('Seeded incoming GW33')
+  const retry = section.getByRole('button', { name: 'Refresh transfers', exact: true })
+  await control([{ operation, data: {} }], false)
+  await retry.click()
+  await expect(section.getByRole('alert')).toBeVisible()
+  await expect(section.getByRole('status')).toHaveCount(0)
+  await control([{ operation, data: history('Recovered') }], false)
+  await retry.click()
+  await expect(section).toContainText('Recovered GW33')
+  await expect(section.getByRole('alert')).toHaveCount(0)
+  expect(errors).toEqual([])
+ })
+
  for (const failure of ['upstream', 'malformed'] as const) {
  test(`server ${failure} failure stays distinct from empty and recovers only on explicit retry`, async ({ page }) => {
   await control([failure === 'upstream' ? { operation, error: true, httpStatus: 503 } : { operation, data: {} }])

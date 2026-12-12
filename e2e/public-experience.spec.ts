@@ -15,6 +15,19 @@ test('homepage streams its real shell and prevents CDN script rewriting', async 
 	expect(html).not.toContain('aria-label="Loading page"')
 })
 
+test('homepage fits narrow screens in both languages', async ({ page }) => {
+	for (const path of ['/', '/zh-CN']) {
+		await page.setViewportSize({ width: 390, height: 844 })
+		await page.goto(path)
+		await expect(page.locator('[data-countdown-card="dark"]')).toBeVisible()
+		await page.evaluate(() => document.fonts.ready.then(() => undefined))
+		for (const width of [390, 375, 414]) {
+			await page.setViewportSize({ width, height: 844 })
+			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+		}
+	}
+})
+
 test('homepage deadline follows the next event rather than the active event', async ({
 	page
 }) => {
