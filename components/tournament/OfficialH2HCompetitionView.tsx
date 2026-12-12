@@ -272,10 +272,11 @@ function MatchCard({
 	const scoreAvailable =
 		match.availability === 'READY' &&
 		isOfficialH2HScoreVisible(match.home, match.away)
+	// The round and each fixture hash different content. Only the score core is shared.
+	const matchRevisions = 'revisions' in match ? match.revisions : null
 	const canCompare = scoreAvailable && !match.isBye &&
-		revisions?.scoreCore && 'revisions' in match &&
-		match.revisions.scoreCore === revisions.scoreCore &&
-		match.revisions.content === revisions.content &&
+		revisions?.scoreCore && matchRevisions?.content &&
+		matchRevisions.scoreCore === revisions.scoreCore &&
 		match.home.entryId !== match.away.entryId &&
 		[match.home, match.away].every(side =>
 			!side.isAverage && side.entryId != null && Number.isSafeInteger(side.entryId) && side.entryId > 0
@@ -405,8 +406,8 @@ function MatchCard({
 					overviewCurrent={[true, true]}
 					tournamentId={tournamentId}
 					gameweek={match.eventId}
-					scoreCoreRevision={revisions.scoreCore}
-					contentRevision={revisions.content}
+					scoreCoreRevision={matchRevisions.scoreCore}
+					contentRevision={matchRevisions.content}
 					onRevisionGone={onRevisionGone}
 					openerRef={openerRef}
 					open={comparing}

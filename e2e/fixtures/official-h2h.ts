@@ -28,7 +28,12 @@ export function officialH2HFixture(eventId: 1 | 2 | 3 | 4 | 37 | 38, tournamentI
  const match = (order: number, left: TournamentOfficialH2HLiveMatchSide, right: TournamentOfficialH2HLiveMatchSide): TournamentOfficialH2HLiveMatch => ({
   officialMatchId: eventId * 100 + order + 1, eventId, groupId: 1, sourceOrder: order,
   phase: 'REGULAR', knockoutName: null, tiebreak: null, isBye: right.isAverage,
-  availability: 'READY', delivery: { ...delivery, reasonCodes: [] }, revisions,
+  availability: 'READY', delivery: { ...delivery, reasonCodes: [] },
+  // Each fixture hashes its own sides and inputs independently of the round.
+  revisions: {
+   publicationId: `match-${tournamentId}-${eventId}-${order}`, generation: eventId,
+   scoreCore: revision, content: (eventId * 100 + order + 1).toString(16).padStart(64, '0'),
+  },
   times, home: left, away: right,
  })
  const snapshot: TournamentOfficialH2H = {

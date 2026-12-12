@@ -3687,6 +3687,9 @@ test(`J08 official H2H standings and fixtures preserve round identity ${locale} 
   { operation: 'GetEntryTournaments', data: { entryTournaments: [{ ...tournament, id: 7, name: 'J08 Other H2H' }, tournament] } },
   ...[6, 7].flatMap(tournamentId => (scenario === 'first-last-gw' ? [1, 2, 3, 4, 37, 38] as const : [3, 4] as const).flatMap(eventId => {
    const value = officialH2HFixture(eventId, tournamentId)
+   if (tournamentId === 6 && eventId === 3) {
+    value.snapshot.matches[0].revisions.scoreCore = 'f'.repeat(64)
+   }
    return [
     { operation: 'GetTournamentOfficialH2H', variables: { tournamentId, eventId }, data: { tournamentOfficialH2H: value.snapshot } },
     { operation: 'GetTournamentOfficialH2HSchedule', variables: { tournamentId, eventId }, data: { tournamentOfficialH2HSchedule: { eventId, availability: 'READY', matches: value.snapshot.matches.map(match => ({ ...match, availability: 'PENDING', home: { ...match.home, availability: 'PENDING', points: null, netPoints: null }, away: { ...match.away, availability: 'PENDING', points: null, netPoints: null } })) } } },
@@ -3782,6 +3785,9 @@ test(`J08 official H2H standings and fixtures preserve round identity ${locale} 
   await expect(page).toHaveURL(url => url.searchParams.get('gw') === '3')
   await page.getByRole('tab', { name: tableName }).click()
   await expect(page.getByRole('tabpanel', { name: tableName }).locator(`a[href="${prefix}/live/points/123?tournamentId=6&gw=3"]`).filter({ visible: true })).toHaveCount(1)
+  await page.getByRole('tab', { name: fixturesName }).click()
+  await expect(matchPanel.getByText('H2H Home United', { exact: true })).toBeVisible()
+  await expect(compare).toHaveCount(0)
   await page.getByRole('link', { name: zh ? '下一轮' : 'Next', exact: true }).click()
   await expect(page).toHaveURL(url => url.searchParams.get('gw') === '4')
   for (const entryId of [123, 456]) {
