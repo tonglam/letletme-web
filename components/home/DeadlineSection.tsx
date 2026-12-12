@@ -5,7 +5,7 @@ import { CountdownCard } from '@/components/home/CountdownCard'
 import { ShareActions } from '@/components/share/ShareActions'
 import { usePageActive } from '@/hooks/use-page-active'
 import { useRouter } from '@/i18n/navigation'
-import { homeDeadlineRefreshDelayMs, type TimeLeft } from '@/lib/home-deadline'
+import { homeDeadlineRefreshDelayMs, homeDeadlineWaitMs, type TimeLeft } from '@/lib/home-deadline'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -93,13 +93,18 @@ export function DeadlineSection({
 			refresh()
 		}
 
-		const msUntilDeadline = deadline.getTime() - Date.now()
-		if (isPageActive) {
-			if (msUntilDeadline <= 0) {
+		const deadlineMs = deadline.getTime()
+		const waitForDeadline = () => {
+			const delay = homeDeadlineWaitMs(deadlineMs, Date.now())
+			if (delay > 0) {
+				expireTimer = window.setTimeout(waitForDeadline, delay)
+			} else if (delay === 0) {
 				startRefreshing()
-			} else {
-				expireTimer = window.setTimeout(startRefreshing, msUntilDeadline + 500)
 			}
+		}
+		if (isPageActive) {
+			if (deadlineMs <= Date.now()) startRefreshing()
+			else waitForDeadline()
 		}
 
 		return () => {
