@@ -546,7 +546,12 @@ export function EntryCompareSheet({
 		}
 		// Classic boards own their overview. Official H2H match rows only carry scores.
 		if (entry.chips || !live) return entry
-		return { ...entry, chips: chipFlags(live.chip), playersPlayed: live.played }
+		return {
+			...entry,
+			chips: chipFlags(live.chip),
+			playersPlayed: live.played,
+			overallRank: live.rank?.overallRank ?? undefined
+		}
 	})
 
 	const gwPtsA = liveA?.score?.eventPoints ?? entryA.gwPoints ?? entryA.livePoints
@@ -580,6 +585,8 @@ export function EntryCompareSheet({
 			onOpenChange={onOpenChange}
 		>
 			<SheetContent
+				onTouchStart={event => event.stopPropagation()}
+				onTouchEnd={event => event.stopPropagation()}
 				onCloseAutoFocus={event => {
 					event.preventDefault()
 					const opener = openerRef.current

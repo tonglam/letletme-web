@@ -961,7 +961,7 @@ const server = createServer((request, response) => {
 				scoreCoreRevision: revision,
 				entries: variables.comparedEntryIds.map(entry => ({
 					entry, entryName: entry === 123 ? 'Pinned Viewer United' : 'E2E United',
-					playerName: 'Test Manager', rank: null, availability: 'READY',
+					playerName: 'Test Manager', rank: h2h && entry === 123 ? { overallRank: 817 } : null, availability: 'READY',
 					chip: (h2h ? entry === 123 : revision.endsWith('-v2')) ? 'BENCH_BOOST' : 'NONE',
 					played: h2h ? (entry === 123 ? 15 : 11) : (revision.endsWith('-v2') ? 7 : 3),
 					score: h2h

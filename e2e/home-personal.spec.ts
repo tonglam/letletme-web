@@ -3781,6 +3781,17 @@ test(`J08 official H2H standings and fixtures preserve round identity ${locale} 
   await expect(comparison.getByText('11/11', { exact: true })).toBeVisible()
   const total = comparison.getByText(zh ? '总积分' : 'Total Pts', { exact: true }).locator('..')
   await expect(total.locator(':scope > div')).toHaveText(['—', zh ? '总积分' : 'Total Pts', '0'])
+  const rankLabel = zh ? '总排名' : 'Overall Rank'
+  const rankRow = comparison.getByText(rankLabel, { exact: true }).locator('..')
+  await expect(rankRow.locator(':scope > div')).toHaveText(['817', rankLabel, '—'])
+  if (width === 390) {
+   await comparison.evaluate(dialog => {
+    const touch = (clientX: number) => new Touch({ identifier: 1, target: dialog, clientX })
+    dialog.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(240)] }))
+    dialog.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [touch(80)] }))
+   })
+   await expect(comparison).toBeVisible()
+  }
   await comparison.press('Escape')
   await expect(compare).toBeFocused()
   if (scenario === 'ready') {
