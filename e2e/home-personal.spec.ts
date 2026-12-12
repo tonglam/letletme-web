@@ -5228,6 +5228,60 @@ for (const format of (profile === 'group' ? ['H2H'] : ['H2H', 'KNOCKOUT']) as Ar
  })
 }
 
+for (const locale of ['en', 'zh-CN'] as const) {
+ test(`J10 pending season review hides unknown statistics and recovers in place ${locale}`, async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL) || process.env.E2E_SSR_REMEDIATION !== '1', 'Isolated serial manager fixture')
+  const session = await createSession({ entryId: 15702 })
+  const fixture = `http://127.0.0.1:${process.env.E2E_GRAPHQL_PORT ?? '4100'}/__performance`
+  const zh = locale === 'zh-CN'
+  const review = { ...managerReview, entry: { ...managerReview.entry!, id: session.entryId! } }
+  const configure = async (pending: boolean) => {
+   const myFplManagerReview = pending ? {
+    ...review, state: 'PENDING', entry: null, timeline: [], summary: null, holdings: [], transfers: [],
+    pastSeasons: [], pastSeasonsState: 'PENDING', currentGameweek: null, snapshotMeta: null
+   } : review
+   const rules = [{ operation: 'GetMyFplManagerReview', data: { myFplManagerReview } }]
+   expect((await fetch(fixture, { method: 'POST', body: JSON.stringify({ rules }) })).ok).toBe(true)
+  }
+  const retry = async () => {
+   const response = page.waitForResponse(r => r.url().endsWith('/api/graphql') && Boolean(r.request().postData()?.includes('GetMyFplManagerReview')), { timeout: 5000 })
+   await page.clock.fastForward(10_100)
+   expect((await response).ok()).toBe(true)
+  }
+  try {
+   await configure(true)
+   await addSessionCookie(page, session.cookie)
+   await page.setViewportSize({ width: zh ? 390 : 1440, height: 900 })
+   await page.clock.install()
+   await page.goto(`${zh ? '/zh-CN' : ''}/my-fpl/team?view=season`)
+   const main = page.getByRole('main')
+   const marker = page.locator('[data-manager-ready]')
+   const pending = main.getByRole('status').filter({ hasText: zh ? '本赛季复盘正在同步' : 'Your season review is syncing' })
+   const history = main.getByRole('heading', { name: zh ? '轮次历史' : 'Gameweek History', exact: true })
+   await expect(marker).toHaveAttribute('data-manager-ready', 'false')
+   await expect(pending).toBeVisible()
+   if (zh) {
+    await retry()
+    await expect(pending).toBeVisible()
+   }
+   await expect(history).toHaveCount(0)
+   await expect(main.getByText(zh ? '本赛季暂无队长记录。' : 'No captain history for this season.')).toHaveCount(0)
+   await expect(main.getByText(zh ? '本赛季尚未使用道具卡。' : 'No chips played this season.')).toHaveCount(0)
+   await expect(main.getByText(zh ? '暂无往年赛季记录。' : 'No prior season history.')).toHaveCount(0)
+   await configure(false)
+   await retry()
+   await expect(marker).toHaveAttribute('data-manager-ready', 'true')
+   await expect(marker).toHaveAttribute('data-manager-revision', '103')
+   await expect(pending).toHaveCount(0)
+   await expect(main.getByRole('heading', { name: 'E2E Review United', exact: true })).toBeVisible()
+   await expect(history).toBeVisible()
+  } finally {
+   await fetch(fixture, { method: 'POST', body: JSON.stringify({ rules: [] }) })
+   await session.cleanup()
+  }
+ })
+}
+
 test('J10 past-season pending prevents complete season readiness until recovery', async ({ page }) => {
  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL) || process.env.E2E_SSR_REMEDIATION !== '1', 'Isolated serial manager fixture')
  const session = await createSession({ entryId: 15702 })
@@ -5239,13 +5293,17 @@ test('J10 past-season pending prevents complete season readiness until recovery'
  try {
   await configure(true)
   await addSessionCookie(page, session.cookie)
+  await page.clock.install()
   await page.goto('/my-fpl/team')
   await expect(page.getByRole('tab', { name: 'Season Review', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('[data-manager-ready]')).toHaveAttribute('data-manager-ready', 'false')
+  await expect(page.getByRole('heading', { name: 'Gameweek History', exact: true })).toBeVisible()
+  await expect(page.getByText('No prior season history.')).toHaveCount(0)
   await configure(false)
-  await page.reload()
+  await page.clock.fastForward(10_100)
   await expect(page.locator('[data-manager-ready]')).toHaveAttribute('data-manager-ready', 'true')
   await expect(page.locator('[data-manager-ready]')).toHaveAttribute('data-manager-revision', '103')
+  await expect(page.getByText('2025/26', { exact: true }).first()).toBeVisible()
  } finally {
   await fetch(fixture, { method: 'POST', body: JSON.stringify({ rules: [] }) })
   await session.cleanup()
@@ -5269,6 +5327,7 @@ for (const state of ['UNAVAILABLE', 'EMPTY'] as const) {
    await expect(page.locator('[data-manager-ready]')).toHaveAttribute('data-manager-ready', state === 'EMPTY' ? 'true' : 'false')
    await expect(page.locator('[data-manager-ready]')).toHaveAttribute('data-manager-revision', '103')
    const warning = page.getByText('Past-season history is temporarily unavailable. Please try again shortly.', { exact: true })
+   if (state === 'EMPTY') await expect(page.getByText('No prior season history.')).toBeVisible()
    if (state === 'UNAVAILABLE') await expect(warning).toBeVisible()
    else await expect(warning).toHaveCount(0)
   } finally {
