@@ -949,7 +949,9 @@ const server = createServer((request, response) => {
 		}
 		if (query.includes('GetTournamentEntrySquads')) {
 			const revision = variables.ref?.scoreCoreRevision
-			if (!['e2e-competition-score-v1', 'e2e-competition-score-v2'].includes(revision)) {
+			const h2h = variables.tournamentId === 6 && variables.ref?.eventId === 4 &&
+				revision === '4'.padStart(64, '0') && variables.comparedEntryIds.join(',') === '123,456'
+			if (!h2h && !['e2e-competition-score-v1', 'e2e-competition-score-v2'].includes(revision)) {
 				json(response, 200, { errors: [{ message: 'Fixture revision unavailable', extensions: { code: 'LIVE_SCORE_REVISION_GONE' } }] })
 				return
 			}
@@ -959,7 +961,12 @@ const server = createServer((request, response) => {
 				scoreCoreRevision: revision,
 				entries: variables.comparedEntryIds.map(entry => ({
 					entry, entryName: entry === 123 ? 'Pinned Viewer United' : 'E2E United',
-					playerName: 'Test Manager', score: liveScore(revision.endsWith('-v2') ? 77 : 52, revision), rank: null,
+					playerName: 'Test Manager', rank: null, availability: 'READY',
+					chip: (h2h ? entry === 123 : revision.endsWith('-v2')) ? 'BENCH_BOOST' : 'NONE',
+					played: h2h ? (entry === 123 ? 15 : 11) : (revision.endsWith('-v2') ? 7 : 3),
+					score: h2h
+						? { ...liveScore(entry === 123 ? 60 : 55, revision), totalScope: entry === 123 ? 'UNKNOWN' : 'OVERALL', totalPoints: entry === 123 ? 60 : 0 }
+						: liveScore(revision.endsWith('-v2') ? 77 : 52, revision),
 					pickList: squadPicks.map(({ element, webName, elementTypeName, position, multiplier, pickActive, autoSub, isCaptain, isViceCaptain, teamShortName, teamName, totalPoints, minutes, starts, isGwFinished, isGwStarted, isPlayed }) => ({
 						element, webName, elementTypeName, position, multiplier, pickActive, autoSub, isCaptain, isViceCaptain, teamShortName, teamName, totalPoints, minutes, starts, isGwFinished, isGwStarted, isPlayed
 					}))

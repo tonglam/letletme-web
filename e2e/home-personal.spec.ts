@@ -3722,6 +3722,9 @@ test(`J08 official H2H standings and fixtures preserve round identity ${locale} 
   { operation: 'GetEntryTournaments', data: { entryTournaments: [{ ...tournament, id: 7, name: 'J08 Other H2H' }, tournament] } },
   ...[6, 7].flatMap(tournamentId => (scenario === 'first-last-gw' ? [1, 2, 3, 4, 37, 38] as const : [3, 4] as const).flatMap(eventId => {
    const value = officialH2HFixture(eventId, tournamentId)
+   if (tournamentId === 6 && eventId === 3) {
+    value.snapshot.matches[0].revisions.scoreCore = 'f'.repeat(64)
+   }
    return [
     { operation: 'GetTournamentOfficialH2H', variables: { tournamentId, eventId }, data: { tournamentOfficialH2H: value.snapshot } },
     { operation: 'GetTournamentOfficialH2HSchedule', variables: { tournamentId, eventId }, data: { tournamentOfficialH2HSchedule: { eventId, availability: 'READY', matches: value.snapshot.matches.map(match => ({ ...match, availability: 'PENDING', home: { ...match.home, availability: 'PENDING', points: null, netPoints: null }, away: { ...match.away, availability: 'PENDING', points: null, netPoints: null } })) } } },
@@ -3759,12 +3762,67 @@ test(`J08 official H2H standings and fixtures preserve round identity ${locale} 
   await expect(byeCard.getByText(zh ? '平均队' : 'Average Team', { exact: true })).toBeVisible()
   await expect(byeCard.getByRole('link', { name: zh ? '平均队' : 'Average Team', exact: true })).toHaveCount(0)
   await expect(byeCard.getByRole('link', { name: 'H2H Bye United', exact: true })).toHaveCount(1)
+  const compareName = zh ? '对比' : 'Compare'
+  await expect(byeCard.getByRole('button', { name: compareName })).toHaveCount(0)
+  const compare = matchPanel.getByRole('button', { name: compareName, exact: true })
+  await expect(compare).toHaveCount(1)
+  const pair = page.waitForResponse(r => r.url().includes('/api/live/competitions/6/compare?'))
+  await compare.click()
+  const response = await pair
+  expect(response.status()).toBe(200)
+  expect(response.headers()['cache-control']).toContain('private, no-store')
+  const params = new URL(response.url()).searchParams
+  expect(params.get('entryIds')).toBe('123,456')
+  expect(params.get('eventId')).toBe('4')
+  expect(params.get('scoreCoreRevision')).toBe(officialH2HFixture(4).snapshot.revisions!.scoreCore)
+  const comparison = page.getByRole('dialog')
+  await expect(comparison.getByText('BB', { exact: true })).toBeVisible()
+  await expect(comparison.getByText('15/15', { exact: true })).toBeVisible()
+  await expect(comparison.getByText('11/11', { exact: true })).toBeVisible()
+  const total = comparison.getByText(zh ? '总积分' : 'Total Pts', { exact: true }).locator('..')
+  await expect(total.locator(':scope > div')).toHaveText(['—', zh ? '总积分' : 'Total Pts', '0'])
+  await comparison.press('Escape')
+  await expect(compare).toBeFocused()
+  if (scenario === 'ready') {
+   const path = '**/api/live/competitions/6/compare?*'
+   for (const fault of ['gone', 'unavailable', 'missing', 'unready', 'wrong-revision', 'impossible-played']) {
+    await page.route(path, async route => {
+     if (fault === 'gone' || fault === 'unavailable') {
+      return route.fulfill({ status: fault === 'gone' ? 409 : 503, json: {} })
+     }
+     const result = await route.fetch()
+     const body = await result.json()
+     const entries = body.tournamentEntrySquads.entries
+     if (fault === 'missing') entries.pop()
+     if (fault === 'unready') entries[0].availability = 'PENDING'
+     if (fault === 'wrong-revision') entries[1].score.revisions.scoreCore = 'obsolete'
+     if (fault === 'impossible-played') entries[1].played = 15
+     await route.fulfill({ response: result, json: body })
+    }, { times: 1 })
+    const refreshed = fault === 'gone' ? page.waitForResponse(r =>
+     r.url().endsWith('/api/graphql') && r.request().postDataJSON()?.query?.includes('GetTournamentOfficialH2H(')
+    ) : null
+    await compare.press('Enter')
+    if (refreshed) expect((await refreshed).status()).toBe(200)
+    const alert = comparison.getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(comparison.getByText(/^(?:BB|\d+\/(?:11|15))$/)).toHaveCount(0)
+    await expect(total.getByText('—', { exact: true })).toHaveCount(2)
+    await alert.getByRole('button', { name: '刷新' }).click()
+    await expect(comparison.getByText('15/15', { exact: true })).toBeVisible()
+    await comparison.press('Escape')
+    await expect(compare).toBeFocused()
+   }
+  }
 
   await expect(page.locator('a[href*="/live/points/null"], a[href*="/live/points/0?"]')).toHaveCount(0)
   await page.getByRole('link', { name: zh ? '上一轮' : 'Previous', exact: true }).click()
   await expect(page).toHaveURL(url => url.searchParams.get('gw') === '3')
   await page.getByRole('tab', { name: tableName }).click()
   await expect(page.getByRole('tabpanel', { name: tableName }).locator(`a[href="${prefix}/live/points/123?tournamentId=6&gw=3"]`).filter({ visible: true })).toHaveCount(1)
+  await page.getByRole('tab', { name: fixturesName }).click()
+  await expect(matchPanel.getByText('H2H Home United', { exact: true })).toBeVisible()
+  await expect(compare).toHaveCount(0)
   await page.getByRole('link', { name: zh ? '下一轮' : 'Next', exact: true }).click()
   await expect(page).toHaveURL(url => url.searchParams.get('gw') === '4')
   for (const entryId of [123, 456]) {
@@ -7012,6 +7070,7 @@ test('J08 official H2H future rounds read the persisted schedule without live pu
   await expect(panel.getByText('GW34 Home', { exact: true })).toBeVisible()
   await expect(panel.getByText('GW34 Away', { exact: true })).toBeVisible()
   await expect(panel.getByText('GW34 Third', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: '对比', exact: true })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: /对战积分榜/ })).toHaveCount(0)
   await expect(page.getByText('刷新失败', { exact: false })).toHaveCount(0)
   await page.getByRole('link', { name: '下一轮', exact: true }).click()

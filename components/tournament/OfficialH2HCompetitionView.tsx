@@ -43,8 +43,14 @@ import {
 	Swords,
 	Trophy
 } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+const EntryCompareSheet = dynamic(
+	() => import('./EntryCompareSheet').then(module => module.EntryCompareSheet),
+	{ ssr: false }
+)
 
 const REFRESH_INTERVAL_MS = 60_000
 const EMPTY_OFFICIAL_H2H_MATCHES: readonly TournamentOfficialH2HLiveMatch[] = []
@@ -246,13 +252,19 @@ function StandingBoard({
 function MatchCard({
 	match,
 	tournamentId,
+	revisions,
+	onRevisionGone,
 	viewerEntryId
 }: {
-	match: Omit<TournamentOfficialH2HLiveMatch, 'delivery' | 'revisions' | 'times'>
+	match: TournamentOfficialH2HLiveMatch | TournamentOfficialH2HHistoryMatch
 	tournamentId: number
+	revisions: TournamentOfficialH2H['revisions']
+	onRevisionGone: () => Promise<void>
 	viewerEntryId?: number
 }) {
 	const t = useTranslations('LiveTournament')
+	const [comparing, setComparing] = useState(false)
+	const openerRef = useRef<HTMLButtonElement>(null)
 	const involvesViewer =
 		viewerEntryId != null &&
 		(match.home.entryId === viewerEntryId ||
@@ -260,6 +272,15 @@ function MatchCard({
 	const scoreAvailable =
 		match.availability === 'READY' &&
 		isOfficialH2HScoreVisible(match.home, match.away)
+	// The round and each fixture hash different content. Only the score core is shared.
+	const matchRevisions = 'revisions' in match ? match.revisions : null
+	const canCompare = scoreAvailable && !match.isBye &&
+		revisions?.scoreCore && matchRevisions?.content &&
+		matchRevisions.scoreCore === revisions.scoreCore &&
+		match.home.entryId !== match.away.entryId &&
+		[match.home, match.away].every(side =>
+			!side.isAverage && side.entryId != null && Number.isSafeInteger(side.entryId) && side.entryId > 0
+		)
 
 	return (
 		<li>
@@ -284,6 +305,12 @@ function MatchCard({
 					<span className="flex shrink-0 items-center gap-2">
 						{involvesViewer ? (
 							<span className="size-2 rounded-full bg-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.16)]" />
+						) : null}
+						{canCompare ? (
+							<Button ref={openerRef} type="button" variant="outline" size="sm"
+								onClick={() => setComparing(true)}>
+								{t('compareTeams')}
+							</Button>
 						) : null}
 						{match.isBye ? (
 							<Badge
@@ -370,6 +397,23 @@ function MatchCard({
 					</p>
 				) : null}
 			</Card>
+			{canCompare && comparing ? (
+				<EntryCompareSheet
+					entries={[
+						{ id: String(match.home.entryId), teamName: match.home.entryName, gwPoints: match.home.points, gwNetPoints: match.home.netPoints },
+						{ id: String(match.away.entryId), teamName: match.away.entryName, gwPoints: match.away.points, gwNetPoints: match.away.netPoints }
+					]}
+					overviewCurrent={[true, true]}
+					tournamentId={tournamentId}
+					gameweek={match.eventId}
+					scoreCoreRevision={matchRevisions.scoreCore}
+					contentRevision={matchRevisions.content}
+					onRevisionGone={onRevisionGone}
+					openerRef={openerRef}
+					open={comparing}
+					onOpenChange={setComparing}
+				/>
+			) : null}
 		</li>
 	)
 }
@@ -974,9 +1018,12 @@ export function OfficialH2HCompetitionView({
 					<ul className="grid gap-3">
 						{matches.map(match => (
 							<MatchCard
-								key={match.officialMatchId}
+								key={`${tournamentId}:${match.eventId}:${match.officialMatchId}:${match.home.entryId}:${match.away.entryId}`}
 								match={match}
 								tournamentId={tournamentId}
+								revisions={!isFutureEvent && snapshot?.eventId === eventId && match.eventId === eventId &&
+									snapshot.availability === 'READY' ? snapshot.revisions : null}
+								onRevisionGone={refresh}
 								viewerEntryId={viewerEntryId}
 							/>
 						))}
@@ -1044,6 +1091,9 @@ export function OfficialH2HCompetitionView({
 			eventId,
 			isInitialLoading,
 			isMatchupInitialLoading,
+			isFutureEvent,
+			snapshot,
+			refresh,
 			matches,
 			visibleMatchupHistory,
 			awaitingSchedule,
