@@ -3386,6 +3386,41 @@ for (const locale of ['en', 'zh-CN'] as const) {
 }
 
 
+test('J10 manager review keeps the footer below the viewport while the page hydrates', async ({ page }) => {
+ test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL) || process.env.E2E_SSR_REMEDIATION !== '1', 'Shared manager fixture requires the dedicated single-worker SSR suite')
+ const session = await createSession({ entryId: 15702 })
+ const fixture = `http://127.0.0.1:${process.env.E2E_GRAPHQL_PORT ?? '4100'}/__performance`
+ const entry = { ...managerReview.entry!, id: session.entryId! }
+ const rules = [{ operation: 'GetMyFplManagerReview', data: {
+  myFplManagerReview: { ...managerReview, entry, currentGameweek: { ...managerGameweek(3), entry } }
+ } }]
+ try {
+  expect((await fetch(fixture, { method: 'POST', body: JSON.stringify({ rules }) })).ok).toBe(true)
+  await addSessionCookie(page, session.cookie)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { throttleProfile } = await import('../scripts/performance-metrics.mjs')
+  await throttleProfile(page, { name: 'mobile' })
+  await page.addInitScript(() => {
+   const observer = new MutationObserver(() => {
+    const footer = document.querySelector('footer')
+    const placeholder = document.querySelector('main .container > .animate-pulse')
+    if (!footer?.offsetHeight || !placeholder?.getClientRects().length) return
+    document.documentElement.dataset.reviewFooterTop = String(footer.getBoundingClientRect().top)
+    observer.disconnect()
+   })
+   observer.observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('/my-fpl/team')
+  await expect(page.locator('[data-manager-ready]')).toHaveAttribute('data-manager-ready', 'true')
+  const footerTop = await page.locator('html').getAttribute('data-review-footer-top')
+  expect(Number(footerTop)).toBeGreaterThanOrEqual(844)
+  await expect(page.locator('footer').last()).not.toBeInViewport()
+ } finally {
+  await fetch(fixture, { method: 'POST', body: JSON.stringify({ rules: [] }) })
+  await session.cleanup()
+ }
+})
+
 for (const planned of [false, true]) {
  test.describe(planned ? 'TEAM01 planned many-GW context' : 'J10 planned baseline contexts', () => {
  test.use({ timezoneId: planned ? 'UTC' : 'Australia/Perth', colorScheme: planned ? 'dark' : 'light' })
