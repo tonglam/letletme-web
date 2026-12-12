@@ -43,6 +43,29 @@ test('homepage deadline follows the next event rather than the active event', as
 	).toHaveCount(0)
 })
 
+test('a long off-season wait only refreshes the homepage after the deadline', async ({ page }) => {
+	test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), 'Uses the isolated home schedule')
+	const day = 86_400_000
+	const deadline = Date.parse('2026-08-21T17:30:00Z')
+	await page.clock.install({ time: deadline - 30 * day })
+	let refreshes = 0
+	page.on('request', request => {
+		const url = new URL(request.url())
+		if (url.pathname === '/' && request.headers().rsc === '1') refreshes += 1
+	})
+	await page.goto('/')
+	const days = page.locator('[data-countdown-card="dark"] [role="timer"] > div').first()
+	await expect(days).toContainText('29')
+	await page.clock.fastForward(24 * day)
+	await page.clock.fastForward(day)
+	await expect(days).toContainText('04')
+	expect(refreshes).toBe(0)
+	await page.clock.fastForward(5 * day + 1_000)
+	await expect.poll(() => refreshes).toBe(1)
+	await page.clock.fastForward(30_000)
+	await expect.poll(() => refreshes).toBe(2)
+})
+
 test('web-vitals ingestion accepts the public proxy origin and rejects others', async ({
 	request
 }) => {
