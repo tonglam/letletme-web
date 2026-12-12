@@ -1959,6 +1959,7 @@
 		"rankFinalizing": "Final rank generation in progress",
 		"rankDelayed": "Final rank delayed",
 		"rankUnranked": "Unranked",
+		"reviewPending": "Your season review is syncing. It will appear here when the data is ready.",
 		"pastSeasonsPending": "Historical season results are still syncing. They will appear after the full history checkpoint is confirmed.",
 		"reviewUnavailable": "Manager Review is temporarily unavailable. Please try again shortly.",
 		"loadFailed": "Failed to load Manager Review.",
