@@ -668,7 +668,7 @@ export const clearAllLiveBoardLastGood = (storage?: Storage | null): void => {
 	}
 }
 
-const chipFlags = (chip: FplChip) => ({
+export const chipFlags = (chip: FplChip) => ({
 	bench: chip === FPL_CHIPS.BENCH_BOOST,
 	triple: chip === FPL_CHIPS.TRIPLE_CAPTAIN,
 	wildcard: chip === FPL_CHIPS.WILDCARD,
