@@ -240,11 +240,23 @@ export function useTeamStats({
 	useEffect(() => {
 		let cancelled = false
 		let retryTimer: number | undefined
+		const retryWhenVisible = () => {
+			if (cancelled) return
+			if (document.visibilityState !== 'visible') {
+				document.addEventListener('visibilitychange', retryWhenVisible)
+				return
+			}
+			document.removeEventListener('visibilitychange', retryWhenVisible)
+			setHistoryRetryNonce(value => value + 1)
+		}
 		const scheduleRetry = () => {
 			if (retryTimer !== undefined) return
-			retryTimer = window.setTimeout(() => {
-				if (!cancelled) setHistoryRetryNonce(value => value + 1)
-			}, 10_000)
+			retryTimer = window.setTimeout(retryWhenVisible, 10_000)
+		}
+		const cancelRetry = () => {
+			cancelled = true
+			if (retryTimer !== undefined) window.clearTimeout(retryTimer)
+			document.removeEventListener('visibilitychange', retryWhenVisible)
 		}
 		const cachedReviewState = peekManagerReviewState(entryId)
 		const cachedHistoryState = peekEntryHistoryState(entryId)
@@ -262,10 +274,7 @@ export function useTeamStats({
 			if (cachedState) setPastSeasonsState(cachedState)
 			if (cachedReviewState === 'PENDING' || cachedState === 'PENDING')
 				scheduleRetry()
-			return () => {
-				cancelled = true
-				if (retryTimer !== undefined) window.clearTimeout(retryTimer)
-			}
+			return cancelRetry
 		}
 		void (async () => {
 			try {
@@ -316,10 +325,7 @@ export function useTeamStats({
 				if (!cancelled) setBaseError(t('loadFailed'))
 			}
 		})()
-		return () => {
-			cancelled = true
-			if (retryTimer !== undefined) window.clearTimeout(retryTimer)
-		}
+		return cancelRetry
 	}, [
 		entryId,
 		historyRetryNonce,
