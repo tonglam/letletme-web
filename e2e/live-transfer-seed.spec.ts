@@ -28,9 +28,8 @@ test.describe('live transfer server seed', () => {
   const section = page.locator('section[aria-labelledby="live-transfers-heading"]')
   // React may briefly retain both the fallback and streamed section before commit.
   // Require a unique visible section; persistent duplicates must still fail.
-  await expect(section).toHaveCount(1)
+  await expect(section).toHaveText([/Seeded incoming GW33/])
   await expect(section).toBeVisible()
-  await expect(section).toContainText('Seeded incoming GW33')
   await expect(section).toContainText('£5.5m')
   await expect(section).toContainText('£6.2m')
   expect(browserReads).toBe(0)
@@ -70,7 +69,8 @@ test.describe('live transfer server seed', () => {
   page.on('pageerror', error => errors.push(error))
   await page.goto('/live/points/123?gw=33')
   const section = page.locator('section[aria-labelledby="live-transfers-heading"]')
-  await expect(section).toContainText('Seeded incoming GW33')
+  await expect(section).toHaveText([/Seeded incoming GW33/])
+  await expect(section).toBeVisible()
   const retry = section.getByRole('button', { name: 'Refresh transfers', exact: true })
   await control([{ operation, data: {} }], false)
   await retry.click()
