@@ -547,7 +547,9 @@ async function main(): Promise<void> {
 		const astNodeLimit =
 			name === 'GET_ENTRY_LIVE_COMPETITION_BOARD'
 				? 400
-				: name === 'GET_LIVE_MATCHDAY' || name === 'GET_LIVE_MATCHDAY_HEAD'
+				: name === 'GET_LIVE_MATCHDAY' ||
+					  name === 'GET_LIVE_MATCHDAY_HEAD' ||
+					  name === 'GET_TOURNAMENT_ENTRY_SQUADS'
 					? 200
 					: null
 		if (astNodeLimit !== null) {

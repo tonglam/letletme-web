@@ -1064,7 +1064,7 @@ export const GET_TOURNAMENT_ENTRY_SQUADS = `${LIVE_POINTS_SCORE_FRAGMENT}
         score { ...LivePointsScoreFields }
         rank { eventRank overallRank leagueRank revision contentUpdatedAt state }
         pickList {
-          element webName elementTypeName position multiplier pickActive autoSub
+          element webName elementTypeName position
           isCaptain isViceCaptain teamShortName teamName totalPoints minutes starts
           isGwFinished isGwStarted isPlayed
         }
