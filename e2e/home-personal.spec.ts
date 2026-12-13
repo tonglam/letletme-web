@@ -5337,9 +5337,24 @@ for (const locale of ['en', 'zh-CN'] as const) {
    await expect(main.getByText(zh ? '本赛季暂无队长记录。' : 'No captain history for this season.')).toHaveCount(0)
    await expect(main.getByText(zh ? '本赛季尚未使用道具卡。' : 'No chips played this season.')).toHaveCount(0)
    await expect(main.getByText(zh ? '暂无往年赛季记录。' : 'No prior season history.')).toHaveCount(0)
+   const reviews: string[] = []
+   page.on('request', request => {
+    if (request.url().endsWith('/api/graphql') && request.postData()?.includes('GetMyFplManagerReview')) reviews.push(request.method())
+   })
+   await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+   })
+   await page.clock.fastForward(30_100)
+   await expect(pending).toBeVisible()
    await configure(false)
-   await retry()
+   expect(reviews).toHaveLength(0)
+   await page.evaluate(() => {
+    delete (document as { visibilityState?: string }).visibilityState
+    document.dispatchEvent(new Event('visibilitychange'))
+   })
    await expect(marker).toHaveAttribute('data-manager-ready', 'true')
+   expect(reviews).toHaveLength(1)
    await expect(marker).toHaveAttribute('data-manager-revision', '103')
    await expect(pending).toHaveCount(0)
    await expect(main.getByRole('heading', { name: 'E2E Review United', exact: true })).toBeVisible()
